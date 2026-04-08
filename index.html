@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+<title>OT Tracker — Overstay & Holiday Duty</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* DARK MODE (default) */
+:root {
+  --bg: #0a0a0f;
+  --surface: #12121a;
+  --surface2: #1a1a26;
+  --border: #2a2a3a;
+  --accent: #f5a623;
+  --accent2: #e05c2a;
+  --holiday: #3a9fd5;
+  --green: #2ecc71;
+  --text: #e8e8f0;
+  --text2: #8888a8;
+  --card-radius: 14px;
+  --header-gradient-start: #1a1a2e;
+  --header-gradient-end: #16213e;
+}
+
+/* LIGHT MODE - complete override */
+body.light {
+  --bg: #f0f2f8;
+  --surface: #ffffff;
+  --surface2: #e8eaf2;
+  --border: #d0d4e8;
+  --accent: #c47800;
+  --accent2: #c0401a;
+  --holiday: #1a7fb5;
+  --green: #1a9a50;
+  --text: #1a1a2e;
+  --text2: #555577;
+  --header-gradient-start: #1e3a5f;
+  --header-gradient-end: #2a5298;
+}
+
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: 90px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Header gradient - dynamic using CSS variables */
+.header {
+  background: linear-gradient(135deg, var(--header-gradient-start), var(--header-gradient-end));
+  padding: 20px 16px 14px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  transition: background 0.2s ease;
+}
+.header h1 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: #fff;
+}
+.header h1 span {
+  color: var(--accent);
+}
+.period-label {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.75);
+  font-family: 'Space Mono', monospace;
+  margin-top: 2px;
+}
+
+.nav-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 70px;
+  z-index: 99;
+  overflow-x: auto;
+  transition: background 0.2s ease;
+}
+.nav-tabs::-webkit-scrollbar {
+  height: 0;
+}
+.tab-btn {
+  flex-shrink: 0;
+  padding: 7px 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text2);
+  font-family: 'Syne', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.tab-btn.active {
+  background: var(--accent);
+  color: #000;
+}
+
+.section {
+  display: none;
+  padding: 14px;
+}
+.section.active {
+  display: block;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 15px;
+  margin-bottom: 13px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.card-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+
+.input-group {
+  margin-bottom: 11px;
+}
+.input-group label {
+  display: block;
+  font-size: 11px;
+  color: var(--text2);
+  margin-bottom: 5px;
+}
+.input-group input,
+.input-group select {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  color: var(--text);
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.input-group input:focus {
+  border-color: var(--accent);
+}
+body.light .input-group input,
+body.light .input-group select {
+  background: var(--surface2);
+}
+.input-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.date-display {
+  flex: 1;
+  text-align: center;
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  background: var(--surface);
+  padding: 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  transition: background 0.2s;
+}
+.day-badge {
+  font-size: 10px;
+  color: var(--text2);
+  margin-top: 2px;
+}
+.nav-arrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s, color 0.2s;
+}
+
+.day-type-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 11px;
+}
+.day-type-badge.weekday {
+  background: rgba(245, 166, 35, 0.15);
+  color: var(--accent);
+}
+.day-type-badge.holiday {
+  background: rgba(58, 159, 213, 0.15);
+  color: var(--holiday);
+}
+
+.hd-selector {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 11px;
+}
+.hd-btn {
+  flex: 1;
+  padding: 9px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text2);
+  font-family: 'Syne', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+.hd-btn.active {
+  background: var(--holiday);
+  color: #fff;
+  border-color: var(--holiday);
+}
+.hd-info {
+  font-size: 10px;
+  color: var(--text2);
+  margin-bottom: 10px;
+  line-height: 1.6;
+  background: rgba(58, 159, 213, 0.07);
+  border-radius: 7px;
+  padding: 8px 10px;
+  border: 1px solid rgba(58, 159, 213, 0.15);
+  transition: all 0.2s;
+}
+.btn {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  font-family: 'Syne', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: 3px;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #000;
+}
+.btn-hd {
+  background: var(--holiday);
+  color: #fff;
+}
+.btn-primary:active,
+.btn-hd:active {
+  transform: scale(0.97);
+}
+.btn-danger {
+  background: rgba(224, 92, 42, 0.12);
+  color: var(--accent2);
+  border: 1px solid var(--accent2);
+}
+.entry-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 13px;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  transition: background 0.2s, border-color 0.2s;
+}
+.entry-item.holiday-entry {
+  border-color: rgba(58, 159, 213, 0.3);
+}
+.entry-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+.entry-dot.holiday {
+  background: var(--holiday);
+}
+.entry-info {
+  flex: 1;
+  min-width: 0;
+}
+.entry-date {
+  font-size: 12px;
+  font-weight: 700;
+}
+.entry-time {
+  font-size: 10px;
+  color: var(--text2);
+  font-family: 'Space Mono', monospace;
+  margin-top: 2px;
+}
+.entry-amount {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.entry-del {
+  background: rgba(224, 92, 42, 0.1);
+  color: var(--accent2);
+  font-size: 16px;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.entry-edit {
+  background: rgba(245, 166, 35, 0.1);
+  color: var(--accent);
+  font-size: 13px;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.entry-serial {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  color: var(--text2);
+  min-width: 18px;
+  text-align: right;
+  flex-shrink: 0;
+}
+/* Edit Modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-overlay.open {
+  display: flex;
+}
+.modal-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 18px;
+  width: 100%;
+  max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.modal-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 14px;
+}
+.modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+.btn-modal-save {
+  background: var(--accent);
+  color: #000;
+  border: none;
+  border-radius: 8px;
+  padding: 11px;
+  font-family: 'Syne', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-modal-cancel {
+  background: transparent;
+  color: var(--text2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 11px;
+  font-family: 'Syne', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 13px;
+  transition: background 0.2s;
+}
+.stat-label {
+  font-size: 9px;
+  color: var(--text2);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 5px;
+}
+.stat-value {
+  font-family: 'Space Mono', monospace;
+  font-size: 17px;
+  font-weight: 700;
+}
+.stat-value.accent {
+  color: var(--accent);
+}
+.stat-value.holiday {
+  color: var(--holiday);
+}
+.stat-value.green {
+  color: var(--green);
+}
+.total-card {
+  background: linear-gradient(135deg, rgba(245, 166, 35, 0.12), rgba(224, 92, 42, 0.08));
+  border: 1px solid rgba(245, 166, 35, 0.3);
+  border-radius: var(--card-radius);
+  padding: 17px;
+  margin-bottom: 13px;
+  text-align: center;
+}
+.total-label {
+  font-size: 11px;
+  color: var(--text2);
+  margin-bottom: 5px;
+}
+.total-amount {
+  font-family: 'Space Mono', monospace;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.month-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.month-selector select {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px;
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  font-size: 12px;
+  outline: none;
+  transition: background 0.2s, color 0.2s;
+}
+body.light .month-selector select {
+  background: var(--surface2);
+}
+.chart-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 15px;
+  margin-bottom: 13px;
+  transition: background 0.2s;
+}
+.chart-wrap canvas {
+  max-height: 210px;
+}
+.empty {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--text2);
+}
+.empty-icon {
+  font-size: 36px;
+  margin-bottom: 9px;
+}
+.empty p {
+  font-size: 12px;
+}
+.month-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 13px;
+  margin-bottom: 7px;
+  transition: background 0.2s;
+}
+.month-row-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.month-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.month-total {
+  font-family: 'Space Mono', monospace;
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 700;
+}
+.month-detail {
+  font-size: 10px;
+  color: var(--text2);
+  margin-top: 5px;
+  font-family: 'Space Mono', monospace;
+}
+.theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.toggle-switch {
+  position: relative;
+  width: 50px;
+  height: 26px;
+  cursor: pointer;
+  display: block;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-track {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 26px;
+  transition: 0.3s;
+}
+.toggle-track:before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  left: 3px;
+  top: 3px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+input:checked + .toggle-track {
+  background: var(--accent);
+}
+input:checked + .toggle-track:before {
+  transform: translateX(24px);
+}
+.btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.btn-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.btn-out {
+  padding: 11px 6px;
+  border-radius: 9px;
+  font-family: 'Syne', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  background: transparent;
+}
+.btn-out:active {
+  transform: scale(0.97);
+}
+.btn-out.c-accent {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+.btn-out.c-holiday {
+  border: 1px solid var(--holiday);
+  color: var(--holiday);
+}
+.btn-out.c-green {
+  border: 1px solid var(--green);
+  color: var(--green);
+}
+.btn-out.c-danger {
+  border: 1px solid var(--accent2);
+  color: var(--accent2);
+}
+.btn-out.c-purple {
+  border: 1px solid #9b59b6;
+  color: #9b59b6;
+}
+body.light .btn-out.c-purple {
+  border: 1px solid #8e44ad;
+  color: #8e44ad;
+}
+.info-note {
+  font-size: 10px;
+  color: var(--text2);
+  text-align: center;
+  margin-top: 5px;
+}
+.info-chip {
+  display: inline-block;
+  font-size: 9px;
+  background: rgba(46, 204, 113, 0.1);
+  color: var(--green);
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin-left: 5px;
+  font-family: 'Space Mono', monospace;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>OT <span>Tracker</span></h1>
+  <div class="period-label" id="currentPeriodLabel">Loading...</div>
+</div>
+
+<div class="nav-tabs">
+  <button class="tab-btn active" data-tab="log">📝 Log</button>
+  <button class="tab-btn" data-tab="entries">📋 Entries</button>
+  <button class="tab-btn" data-tab="summary">📊 Summary</button>
+  <button class="tab-btn" data-tab="graph">📈 Graph</button>
+  <button class="tab-btn" data-tab="settings">⚙️ Settings</button>
+</div>
+
+<!-- LOG TAB -->
+<div class="section active" id="tab-log">
+  <div class="card">
+    <div class="card-title">Log Overstay / Holiday Duty</div>
+    <div class="date-nav">
+      <button class="nav-arrow" id="prevDayBtn">‹</button>
+      <div class="date-display">
+        <div id="selectedDateDisplay">—</div>
+        <div class="day-badge" id="selectedDayName">—</div>
+      </div>
+      <button class="nav-arrow" id="nextDayBtn">›</button>
+    </div>
+    <div>
+      <span class="day-type-badge weekday" id="dayTypeBadge">⏰ Weekday OT</span>
+      <span class="info-chip" id="periodChip"></span>
+    </div>
+    <div id="holidayBlock" style="display:none;">
+      <div class="input-group"><label>Duty Duration</label><div class="hd-selector">
+        <button class="hd-btn" data-hd="2">2 hrs</button>
+        <button class="hd-btn" data-hd="4">4 hrs</button>
+        <button class="hd-btn active" data-hd="6">6 hrs ★</button>
+      </div></div>
+      <div class="hd-info" id="hdInfoText">Full Holiday Duty</div>
+      <div class="input-group"><label>Holiday Start Time</label><input type="time" id="hdStartTime" value="10:00"></div>
+      <div class="input-row"><div class="input-group"><label>End Time (auto)</label><input type="time" id="hdEndTime" readonly style="color:var(--holiday);"></div>
+      <div class="input-group"><label>Pay Preview</label><input type="text" id="hdPayPreview" readonly style="color:var(--green);"></div></div>
+      <button class="btn btn-hd" id="addHolidayBtn">＋ Add Holiday Duty</button>
+    </div>
+    <div id="otBlock">
+      <div class="input-group"><label>OT Start Time</label><input type="time" id="startTime" value="18:00"></div>
+      <div class="input-row"><div class="input-group"><label>End Time <span style="font-size:9px;color:var(--text2);">(auto +2h)</span></label><input type="time" id="endTime"></div>
+      <div class="input-group"><label>Duration</label><input type="text" id="durationDisplay" readonly style="color:var(--accent);"></div></div>
+      <button class="btn btn-primary" id="addOTBtn">＋ Add OT Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- ENTRIES TAB -->
+<div class="section" id="tab-entries">
+  <div class="month-selector"><select id="entriesMonthSelect"></select></div>
+  <div id="entriesList"></div>
+</div>
+
+<!-- SUMMARY TAB -->
+<div class="section" id="tab-summary">
+  <div class="month-selector"><select id="summaryMonthSelect"></select></div>
+  <div id="summaryContent"></div>
+</div>
+
+<!-- GRAPH TAB -->
+<div class="section" id="tab-graph">
+  <div class="card"><div class="card-title">Monthly Earnings Overview</div><div class="chart-wrap"><canvas id="earningsChart"></canvas></div></div>
+  <div id="monthHistoryList"></div>
+</div>
+
+<!-- SETTINGS TAB -->
+<div class="section" id="tab-settings">
+  <div class="card"><div class="card-title">Appearance</div><div class="theme-row"><span style="font-size:13px;">🌙 Dark / ☀️ Light Mode</span>
+    <label class="toggle-switch"><input type="checkbox" id="themeToggle"><div class="toggle-track"></div></label>
+  </div></div>
+  <div class="card"><div class="card-title">Payment Settings</div>
+    <div class="input-group"><label>Currency Symbol</label><input type="text" id="settCurrency" placeholder="RM" maxlength="5"></div>
+    <div class="input-group"><label>OT Rate per 2-hour block</label><input type="number" id="settOTRate" placeholder="50.00" step="0.01"></div>
+    <div class="input-group"><label>Holiday Full Rate (6 hrs)</label><input type="number" id="settHolidayRate" placeholder="150.00" step="0.01"></div>
+    <div class="input-row"><div class="input-group"><label>Default OT Start</label><input type="time" id="settDefaultOTTime"></div>
+    <div class="input-group"><label>Default HD Start</label><input type="time" id="settDefaultHDTime"></div></div>
+    <button class="btn btn-primary" id="saveSettingsBtn">💾 Save Settings</button>
+  </div>
+  <div class="card"><div class="card-title">Export Data</div><div class="month-selector" style="margin-bottom:10px;"><select id="exportMonthSelect"></select></div>
+    <div class="btn-row-3">
+      <button class="btn-out c-accent" id="exportExcelBtn">📊 Excel (XLSX)</button>
+      <button class="btn-out c-holiday" id="exportCSVBtn">📄 CSV</button>
+      <button class="btn-out c-purple" id="exportPDFBtn">📑 PDF Report</button>
+    </div>
+    <p class="info-note">Exports selected period's entries + summary</p>
+  </div>
+  <div class="card"><div class="card-title">Backup &amp; Restore</div>
+    <div class="btn-row"><button class="btn-out c-green" id="backupBtn">💾 Backup JSON</button><button class="btn-out c-holiday" id="importTriggerBtn">📥 Import Backup</button></div>
+    <input type="file" id="importFile" accept=".json" style="display:none;">
+    <p class="info-note">Backup saves all entries &amp; settings.<br>Import replaces current data from backup file.</p>
+  </div>
+  <div class="card"><div class="card-title">Danger Zone</div><button class="btn btn-danger" id="clearAllBtn">⚠ Clear All Data</button></div>
+</div>
+
+<!-- EDIT ENTRY MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit Entry</div>
+    <input type="hidden" id="editEntryId">
+    <div class="input-group"><label>Date</label><input type="date" id="editDate"></div>
+    <div id="editOTBlock">
+      <div class="input-group"><label>Start Time</label><input type="time" id="editStartTime"></div>
+      <div class="input-group"><label>End Time</label><input type="time" id="editEndTime"></div>
+    </div>
+    <div id="editHDBlock" style="display:none;">
+      <div class="input-group"><label>Duty Duration (hrs)</label>
+        <select id="editHDDuration">
+          <option value="2">2 hrs</option>
+          <option value="4">4 hrs</option>
+          <option value="6">6 hrs (Full)</option>
+        </select>
+      </div>
+      <div class="input-group"><label>Start Time</label><input type="time" id="editHDStartTime"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-modal-save" onclick="saveEditEntry()">💾 Save</button>
+      <button class="btn-modal-cancel" onclick="closeEditModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ======================== STATE ==========================
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+let settings = {
+  currency:'RM', otRate:50, holidayRate:150,
+  defaultOTTime:'18:00', defaultHDTime:'10:00', lightMode:false
+};
+let entries = [];
+let selectedDate = new Date();
+let hdDuration = 6;
+let earningsChartInst = null;
+
+// helpers
+function pad(n){ return String(n).padStart(2,'0'); }
+function toDateStr(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function isHolidayDay(ds){ const w = new Date(ds+'T00:00:00').getDay(); return w===5 || w===6; }
+function getPeriodKey(ds){
+  const d = new Date(ds+'T00:00:00'), day=d.getDate(), m=d.getMonth(), y=d.getFullYear();
+  if(day>=26) return `${y}-${pad(m+1)}`;
+  const pm = m===0 ? new Date(y-1,11,1) : new Date(y,m-1,1);
+  return `${pm.getFullYear()}-${pad(pm.getMonth()+1)}`;
+}
+function getPeriodLabel(pk){ let [y,m]=pk.split('-').map(Number); const s=new Date(y,m-1,26), e=new Date(y,m,25); return `${MON[s.getMonth()]} 26 – ${MON[e.getMonth()]} 25, ${e.getFullYear()}`; }
+function getCurrentPeriodKey(){ return getPeriodKey(toDateStr(new Date())); }
+
+// storage
+function saveAll(){ localStorage.setItem('ot_settings',JSON.stringify(settings)); localStorage.setItem('ot_entries',JSON.stringify(entries)); }
+function loadAll(){
+  try{
+    const s = localStorage.getItem('ot_settings'), e = localStorage.getItem('ot_entries');
+    if(s) settings={...settings, ...JSON.parse(s)};
+    if(e) entries = JSON.parse(e);
+  }catch(err){}
+  if(!settings.defaultOTTime) settings.defaultOTTime='18:00';
+  if(!settings.defaultHDTime) settings.defaultHDTime='10:00';
+  applySettingsToUI();
+  updateDateUI();
+  populateMonthSelects();
+  updatePeriodLabel();
+  syncThemeFromSettings();
+}
+function updatePeriodLabel(){ document.getElementById('currentPeriodLabel').textContent='Period: '+getPeriodLabel(getCurrentPeriodKey()); }
+
+// ========== THEME FIX - CORE ==========
+function syncThemeFromSettings(){
+  const isLight = !!settings.lightMode;
+  if(isLight) {
+    document.body.classList.add('light');
+  } else {
+    document.body.classList.remove('light');
+  }
+  const toggleInput = document.getElementById('themeToggle');
+  if(toggleInput) toggleInput.checked = isLight;
+  if(earningsChartInst) setTimeout(()=>renderGraph(), 30);
+}
+function toggleTheme(){
+  settings.lightMode = !settings.lightMode;
+  syncThemeFromSettings();
+  saveAll();
+}
+
+function applySettingsToUI(){
+  document.getElementById('settCurrency').value = settings.currency;
+  document.getElementById('settOTRate').value = settings.otRate;
+  document.getElementById('settHolidayRate').value = settings.holidayRate;
+  document.getElementById('settDefaultOTTime').value = settings.defaultOTTime;
+  document.getElementById('settDefaultHDTime').value = settings.defaultHDTime;
+}
+function saveSettings(){
+  settings.currency = document.getElementById('settCurrency').value.trim() || 'RM';
+  settings.otRate = parseFloat(document.getElementById('settOTRate').value) || 50;
+  settings.holidayRate = parseFloat(document.getElementById('settHolidayRate').value) || 150;
+  settings.defaultOTTime = document.getElementById('settDefaultOTTime').value || '18:00';
+  settings.defaultHDTime = document.getElementById('settDefaultHDTime').value || '10:00';
+  saveAll();
+  alert('✅ Settings saved!');
+  updateDateUI();
+}
+
+// Date navigation
+function updateDateUI(){
+  const ds = toDateStr(selectedDate);
+  document.getElementById('selectedDateDisplay').innerHTML = `${selectedDate.getDate()} ${MON[selectedDate.getMonth()]} ${selectedDate.getFullYear()}`;
+  document.getElementById('selectedDayName').innerHTML = DAYS[selectedDate.getDay()];
+  document.getElementById('periodChip').innerHTML = getPeriodLabel(getPeriodKey(ds));
+  const isHol = isHolidayDay(ds);
+  const badge = document.getElementById('dayTypeBadge');
+  document.getElementById('holidayBlock').style.display = isHol ? 'block' : 'none';
+  document.getElementById('otBlock').style.display = isHol ? 'none' : 'block';
+  if(isHol){
+    badge.textContent = '🗓 Holiday Duty (Fri/Sat)';
+    badge.className = 'day-type-badge holiday';
+    hdDuration = 6;
+    refreshHDButtonsUI();
+    document.getElementById('hdStartTime').value = settings.defaultHDTime;
+    updateHDEndTimeUI();
+  } else {
+    badge.textContent = '⏰ Weekday OT';
+    badge.className = 'day-type-badge weekday';
+    document.getElementById('startTime').value = settings.defaultOTTime;
+    autoSetEndTimeOT();
+  }
+}
+function changeDate(delta){ selectedDate.setDate(selectedDate.getDate()+delta); updateDateUI(); }
+
+// OT logic
+function autoSetEndTimeOT(){
+  const val = document.getElementById('startTime').value;
+  if(!val) return;
+  let [h,m] = val.split(':').map(Number);
+  let total = h*60+m+120;
+  document.getElementById('endTime').value = `${pad(Math.floor(total/60)%24)}:${pad(total%60)}`;
+  recalcDurationOT();
+}
+function recalcDurationOT(){
+  let s = document.getElementById('startTime').value, e = document.getElementById('endTime').value;
+  if(!s||!e) return;
+  let [sh,sm]=s.split(':').map(Number),[eh,em]=e.split(':').map(Number);
+  let diff = (eh*60+em)-(sh*60+sm);
+  if(diff<0) diff+=1440;
+  document.getElementById('durationDisplay').value = `${Math.floor(diff/60)}h ${diff%60}m`;
+}
+// Holiday UI
+function refreshHDButtonsUI(){
+  document.querySelectorAll('.hd-btn').forEach(btn=>{
+    let val = parseInt(btn.getAttribute('data-hd'));
+    if(val===hdDuration) btn.classList.add('active');
+    else btn.classList.remove('active');
+  });
+  const pay = (hdDuration>=6) ? settings.holidayRate : (hdDuration/2)*settings.otRate;
+  const infoDiv = document.getElementById('hdInfoText');
+  if(hdDuration>=6) infoDiv.innerHTML = `<b>Full Holiday Duty (6 hrs)</b><br>Fixed rate: <b>${settings.currency}${settings.holidayRate.toFixed(2)}</b>`;
+  else infoDiv.innerHTML = `<b>Short Holiday Duty (${hdDuration} hrs)</b><br>OT rate: ${hdDuration/2} blocks × ${settings.currency}${settings.otRate.toFixed(2)} = <b>${settings.currency}${pay.toFixed(2)}</b>`;
+  document.getElementById('hdPayPreview').value = `${settings.currency}${pay.toFixed(2)}`;
+}
+function updateHDEndTimeUI(){
+  let start = document.getElementById('hdStartTime').value;
+  if(!start) return;
+  let [h,m]=start.split(':').map(Number);
+  let endMin = h*60+m + (hdDuration*60);
+  document.getElementById('hdEndTime').value = `${pad(Math.floor(endMin/60)%24)}:${pad(endMin%60)}`;
+}
+function setHDDurationFromUI(hrs){ hdDuration = hrs; refreshHDButtonsUI(); updateHDEndTimeUI(); }
+function addEntry(isHolidayFlag = null){
+  const ds = toDateStr(selectedDate);
+  const isHol = (isHolidayFlag !== undefined) ? isHolidayFlag : isHolidayDay(ds);
+
+  // Duplicate date check
+  const duplicate = entries.find(e => e.date === ds && e.isHoliday === isHol);
+  if(duplicate){
+    const typeLabel = isHol ? 'Holiday Duty' : 'OT';
+    if(!confirm(`⚠️ A ${typeLabel} entry already exists for ${ds}.\nAdd another entry for the same date?`)) return;
+  }
+
+  let start,end,minutes,pay;
+  if(isHol){
+    start = document.getElementById('hdStartTime').value;
+    if(!start){ alert('Set start time'); return; }
+    minutes = hdDuration*60;
+    pay = (hdDuration>=6) ? settings.holidayRate : (hdDuration/2)*settings.otRate;
+    end = document.getElementById('hdEndTime').value;
+  } else {
+    start = document.getElementById('startTime').value;
+    end = document.getElementById('endTime').value;
+    if(!start||!end){ alert('Set start & end'); return; }
+    let [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);
+    let diff = (eh*60+em)-(sh*60+sm);
+    if(diff<0) diff+=1440;
+    if(diff<120){ alert('Minimum 2 hours required'); return; }
+    minutes = diff;
+    pay = Math.floor(diff/120)*settings.otRate;
+  }
+  entries.push({ id:Date.now(), date:ds, start, end, minutes, isHoliday:isHol, hdDuration:isHol?hdDuration:null, pay });
+  saveAll();
+  populateMonthSelects();
+  alert(`✅ Added! Pay: ${settings.currency}${pay.toFixed(2)}`);
+  if(document.querySelector('.tab-btn.active')?.getAttribute('data-tab')==='entries') renderEntries();
+  if(document.querySelector('.tab-btn.active')?.getAttribute('data-tab')==='summary') renderSummary();
+}
+function deleteEntry(id){
+  if(!confirm('Delete entry?')) return;
+  entries = entries.filter(e=>e.id!==id);
+  saveAll();
+  renderEntries();
+}
+
+function openEditModal(id){
+  const entry = entries.find(e => e.id === id);
+  if(!entry) return;
+  document.getElementById('editEntryId').value = id;
+  document.getElementById('editDate').value = entry.date;
+  if(entry.isHoliday){
+    document.getElementById('editOTBlock').style.display = 'none';
+    document.getElementById('editHDBlock').style.display = 'block';
+    document.getElementById('editHDDuration').value = entry.hdDuration || 6;
+    document.getElementById('editHDStartTime').value = entry.start;
+  } else {
+    document.getElementById('editOTBlock').style.display = 'block';
+    document.getElementById('editHDBlock').style.display = 'none';
+    document.getElementById('editStartTime').value = entry.start;
+    document.getElementById('editEndTime').value = entry.end;
+  }
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEditModal(){
+  document.getElementById('editModal').classList.remove('open');
+}
+
+function saveEditEntry(){
+  const id = parseInt(document.getElementById('editEntryId').value);
+  const idx = entries.findIndex(e => e.id === id);
+  if(idx === -1) return;
+  const entry = entries[idx];
+  const newDate = document.getElementById('editDate').value;
+  if(!newDate){ alert('Date is required'); return; }
+
+  if(entry.isHoliday){
+    const hdDur = parseInt(document.getElementById('editHDDuration').value);
+    const hdStart = document.getElementById('editHDStartTime').value;
+    if(!hdStart){ alert('Set start time'); return; }
+    let [h,m] = hdStart.split(':').map(Number);
+    let endMin = h*60+m + hdDur*60;
+    const hdEnd = `${pad(Math.floor(endMin/60)%24)}:${pad(endMin%60)}`;
+    const pay = (hdDur >= 6) ? settings.holidayRate : (hdDur/2)*settings.otRate;
+    entries[idx] = { ...entry, date: newDate, start: hdStart, end: hdEnd, minutes: hdDur*60, hdDuration: hdDur, pay };
+  } else {
+    const start = document.getElementById('editStartTime').value;
+    const end = document.getElementById('editEndTime').value;
+    if(!start || !end){ alert('Set start & end time'); return; }
+    let [sh,sm]=start.split(':').map(Number),[eh,em]=end.split(':').map(Number);
+    let diff = (eh*60+em)-(sh*60+sm);
+    if(diff<0) diff+=1440;
+    if(diff<120){ alert('Minimum 2 hours required'); return; }
+    const pay = Math.floor(diff/120)*settings.otRate;
+    entries[idx] = { ...entry, date: newDate, start, end, minutes: diff, pay };
+  }
+  saveAll();
+  populateMonthSelects();
+  renderEntries();
+  closeEditModal();
+}
+
+// Close modal on overlay click
+document.getElementById('editModal').addEventListener('click', function(e){
+  if(e.target === this) closeEditModal();
+});
+function getAllPeriodKeys(){
+  let keys = new Set(entries.map(e=>getPeriodKey(e.date)));
+  keys.add(getCurrentPeriodKey());
+  return [...keys].sort().reverse();
+}
+function populateMonthSelects(){
+  const keys = getAllPeriodKeys();
+  ['entriesMonthSelect','summaryMonthSelect','exportMonthSelect'].forEach(id=>{
+    let el = document.getElementById(id);
+    if(!el) return;
+    let cur = el.value;
+    el.innerHTML = keys.map(k=>`<option value="${k}"${k===cur?' selected':''}>${getPeriodLabel(k)}</option>`).join('');
+    if(!cur && keys.length) el.value = keys[0];
+  });
+}
+function renderEntries(){
+  let pk = document.getElementById('entriesMonthSelect').value;
+  let list = entries.filter(e=>getPeriodKey(e.date)===pk).sort((a,b)=>b.date.localeCompare(a.date));
+  let cont = document.getElementById('entriesList');
+  if(!list.length){ cont.innerHTML=`<div class="empty"><div class="empty-icon">📋</div><p>No entries for this period.</p></div>`; return; }
+  cont.innerHTML = list.map((e, idx)=>{
+    let d = new Date(e.date+'T00:00:00');
+    let label = `${DAYS[d.getDay()].slice(0,3)}, ${d.getDate()} ${MON[d.getMonth()]}`;
+    let h=Math.floor(e.minutes/60),m=e.minutes%60;
+    let badge = e.isHoliday? `<span style="font-size:9px;color:var(--holiday);"> HD${e.hdDuration||6}h</span>`:'';
+    let serial = list.length - idx;
+    return `<div class="entry-item${e.isHoliday?' holiday-entry':''}">
+      <div class="entry-serial">${serial}</div>
+      <div class="entry-dot${e.isHoliday?' holiday':''}"></div>
+      <div class="entry-info"><div class="entry-date">${label}${badge}</div><div class="entry-time">${e.start}→${e.end} | ${h}h${m?' '+m+'m':''}</div></div>
+      <div class="entry-amount">${settings.currency}${e.pay.toFixed(2)}</div>
+      <button class="entry-edit" onclick="openEditModal(${e.id})" title="Edit">✏️</button>
+      <button class="entry-del" onclick="deleteEntry(${e.id})">×</button>
+    </div>`;
+  }).join('');
+}
+function renderSummary(){
+  let pk = document.getElementById('summaryMonthSelect').value;
+  let list = entries.filter(e=>getPeriodKey(e.date)===pk);
+  let cont = document.getElementById('summaryContent');
+  let ot = list.filter(e=>!e.isHoliday), hd = list.filter(e=>e.isHoliday);
+  let otPay = ot.reduce((s,e)=>s+e.pay,0), hdPay = hd.reduce((s,e)=>s+e.pay,0), total = otPay+hdPay;
+  let c = settings.currency;
+  cont.innerHTML = `<div class="total-card"><div class="total-label">Gross Monthly Income</div><div class="total-amount">${c}${total.toFixed(2)}</div><div style="font-size:10px;color:var(--text2);margin-top:5px;">${getPeriodLabel(pk)}</div></div>
+    <div class="summary-grid"><div class="stat-card"><div class="stat-label">OT Days</div><div class="stat-value accent">${ot.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Holiday Days</div><div class="stat-value holiday">${hd.length}</div></div>
+    <div class="stat-card"><div class="stat-label">OT Hours</div><div class="stat-value accent">${(ot.reduce((s,e)=>s+e.minutes,0)/60).toFixed(1)}h</div></div>
+    <div class="stat-card"><div class="stat-label">Holiday Hours</div><div class="stat-value holiday">${(hd.reduce((s,e)=>s+e.minutes,0)/60).toFixed(1)}h</div></div></div>
+    <div class="card"><div class="card-title">Payment Breakdown</div>
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);"><span>Overstay (OT)</span><span>${c}${otPay.toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border);"><span>Holiday Duty</span><span>${c}${hdPay.toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between;padding:10px 0 2px;"><strong>Total</strong><strong>${c}${total.toFixed(2)}</strong></div></div>`;
+  if(!list.length) cont.innerHTML += `<div class="empty"><div class="empty-icon">📊</div><p>No entries yet.</p></div>`;
+}
+function renderGraph(){
+  const keys = getAllPeriodKeys().slice(0,8).reverse();
+  const labels = keys.map(k=>{let [y,m]=k.split('-').map(Number); return MON[m-1]+'\''+String(y).slice(2);});
+  const otData = keys.map(k=>entries.filter(e=>getPeriodKey(e.date)===k && !e.isHoliday).reduce((s,e)=>s+e.pay,0));
+  const hdData = keys.map(k=>entries.filter(e=>getPeriodKey(e.date)===k && e.isHoliday).reduce((s,e)=>s+e.pay,0));
+  const ctx = document.getElementById('earningsChart').getContext('2d');
+  if(earningsChartInst) earningsChartInst.destroy();
+  const isLight = document.body.classList.contains('light');
+  const gridColor = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+  const textColor = isLight ? '#555577' : '#8888a8';
+  earningsChartInst = new Chart(ctx,{ type:'bar', data:{ labels, datasets:[{ label:'OT Pay', data:otData, backgroundColor:'rgba(245,166,35,0.75)', borderRadius:5},{ label:'Holiday Pay', data:hdData, backgroundColor:'rgba(58,159,213,0.75)', borderRadius:5}]},
+    options:{ responsive:true, maintainAspectRatio:true, plugins:{ legend:{ labels:{ color:textColor, font:{ family:'Syne', size:11 } } } }, scales:{ x:{ stacked:true, ticks:{ color:textColor }, grid:{ color:gridColor } }, y:{ stacked:true, ticks:{ color:textColor, callback:v=>settings.currency+v }, grid:{ color:gridColor } } } } });
+  document.getElementById('monthHistoryList').innerHTML = getAllPeriodKeys().map(k=>{
+    let pe = entries.filter(e=>getPeriodKey(e.date)===k);
+    let ot = pe.filter(e=>!e.isHoliday).reduce((s,e)=>s+e.pay,0);
+    let hd = pe.filter(e=>e.isHoliday).reduce((s,e)=>s+e.pay,0);
+    return `<div class="month-row"><div class="month-row-header"><div class="month-name">${getPeriodLabel(k)}</div><div class="month-total">${settings.currency}${(ot+hd).toFixed(2)}</div></div><div class="month-detail">OT: ${settings.currency}${ot.toFixed(2)} | Holiday: ${settings.currency}${hd.toFixed(2)} | Days: ${pe.length}</div></div>`;
+  }).join('');
+}
+function exportExcel(){ const pk=document.getElementById('exportMonthSelect').value; const list=entries.filter(e=>getPeriodKey(e.date)===pk); if(!list.length){alert('No entries');return;} const c=settings.currency; const wb=XLSX.utils.book_new(); let rows=[['Date','Day','Type','HD Duration','Start','End','Hours',`Pay (${c})`]]; list.forEach(e=>{let d=new Date(e.date+'T00:00:00'); rows.push([e.date,DAYS[d.getDay()],e.isHoliday?'Holiday Duty':'Weekday OT',e.isHoliday?(e.hdDuration||6)+' hrs':'—',e.start,e.end,parseFloat((e.minutes/60).toFixed(2)),parseFloat(e.pay.toFixed(2))]);}); let otPay=list.filter(e=>!e.isHoliday).reduce((s,e)=>s+e.pay,0), hdPay=list.filter(e=>e.isHoliday).reduce((s,e)=>s+e.pay,0); rows.push([],[],['','','','','','OT Pay:','',parseFloat(otPay.toFixed(2))],['','','','','','Holiday Pay:','',parseFloat(hdPay.toFixed(2))],['','','','','','TOTAL:','',parseFloat((otPay+hdPay).toFixed(2))]); const ws=XLSX.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:12},{wch:11},{wch:14},{wch:13},{wch:7},{wch:7},{wch:8},{wch:12}]; XLSX.utils.book_append_sheet(wb,'Entries',ws); XLSX.writeFile(wb,`OT_Tracker_${pk}.xlsx`); }
+function exportCSV(){ const pk=document.getElementById('exportMonthSelect').value; const list=entries.filter(e=>getPeriodKey(e.date)===pk); if(!list.length){alert('No entries');return;} let rows=list.map(e=>{let d=new Date(e.date+'T00:00:00'); return `${e.date},${DAYS[d.getDay()]},${e.isHoliday?'Holiday Duty':'Weekday OT'},${e.isHoliday?(e.hdDuration||6)+' hrs':'—'},${e.start},${e.end},${(e.minutes/60).toFixed(2)},${e.pay.toFixed(2)}`;}).join('\n'); let otPay=list.filter(e=>!e.isHoliday).reduce((s,e)=>s+e.pay,0), hdPay=list.filter(e=>e.isHoliday).reduce((s,e)=>s+e.pay,0); const foot=`\n\n,,,,,OT Pay,${settings.currency},${otPay.toFixed(2)}\n,,,,,Holiday Pay,${settings.currency},${hdPay.toFixed(2)}\n,,,,,TOTAL,${settings.currency},${(otPay+hdPay).toFixed(2)}`; const blob=new Blob(['Date,Day,Type,HD Duration,Start,End,Hours,Pay\n'+rows+foot],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`OT_Tracker_${pk}.csv`; a.click(); }
+
+// PDF EXPORT — uses jsPDF drawn directly (no html2canvas blank page issue)
+function exportPDF() {
+  const pk = document.getElementById('exportMonthSelect').value;
+  const list = entries.filter(e => getPeriodKey(e.date) === pk).sort((a, b) => a.date.localeCompare(b.date));
+
+  if (!list.length) { alert('No entries for selected period.'); return; }
+
+  const periodLabel = getPeriodLabel(pk);
+  const otList = list.filter(e => !e.isHoliday);
+  const hdList = list.filter(e => e.isHoliday);
+  const otPay  = otList.reduce((s, e) => s + e.pay, 0);
+  const hdPay  = hdList.reduce((s, e) => s + e.pay, 0);
+  const total  = otPay + hdPay;
+  const c      = settings.currency;
+  const now    = new Date();
+
+  // ── load jsPDF from CDN then draw ──────────────────────────────────────
+  function doRender(jsPDF) {
+    const doc  = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const W    = doc.internal.pageSize.getWidth();   // 297 mm
+    const H    = doc.internal.pageSize.getHeight();  // 210 mm
+    let   y    = 0;
+
+    // ── helpers ───────────────────────────────────────────────────────────
+    const hex2rgb = h => { const n=parseInt(h.replace('#',''),16); return [n>>16&255,(n>>8)&255,n&255]; };
+    const setFill = col => { const [r,g,b]=hex2rgb(col); doc.setFillColor(r,g,b); };
+    const setTxt  = col => { const [r,g,b]=hex2rgb(col); doc.setTextColor(r,g,b); };
+    const setDraw = col => { const [r,g,b]=hex2rgb(col); doc.setDrawColor(r,g,b); };
+
+    // ── HEADER BAR ────────────────────────────────────────────────────────
+    setFill('#1a1a2e'); doc.rect(0, 0, W, 22, 'F');
+    setFill('#f5a623'); doc.rect(0, 19, W, 3, 'F');
+
+    setTxt('#ffffff'); doc.setFontSize(20); doc.setFont('helvetica','bold');
+    doc.text('OT ', 14, 13);
+    const otW = doc.getTextWidth('OT ');
+    setTxt('#f5a623');
+    doc.text('Tracker', 14 + otW, 13);
+    setTxt('#cccccc'); doc.setFontSize(8); doc.setFont('helvetica','normal');
+    doc.text('Official Duty Report', W - 14, 8, { align:'right' });
+    doc.text(`Period: ${periodLabel}`, W - 14, 13, { align:'right' });
+    doc.text(`Generated: ${now.toLocaleString()}`, W - 14, 18, { align:'right' });
+    y = 28;
+
+    // ── SUMMARY BOX ───────────────────────────────────────────────────────
+    setFill('#f8f9fa'); setDraw('#dee2e6');
+    doc.setLineWidth(0.3); doc.roundedRect(10, y, W - 20, 48, 3, 3, 'FD');
+
+    setTxt('#f5a623'); doc.setFontSize(11); doc.setFont('helvetica','bold');
+    doc.text('Summary Report', 16, y + 8);
+    setFill('#f5a623'); doc.rect(14, y + 2, 2, 8, 'F');
+
+    // summary grid — left column
+    const col1x = 16, col2x = W/2 + 5;
+    const rows6 = [
+      ['OT Days',      otList.length + ' days',                         col1x],
+      ['OT Hours',     (otList.reduce((s,e)=>s+e.minutes,0)/60).toFixed(1)+'h', col1x],
+      ['OT Pay',       `${c} ${otPay.toFixed(2)}`,                      col1x],
+      ['Holiday Days', hdList.length + ' days',                         col2x],
+      ['Holiday Hours',(hdList.reduce((s,e)=>s+e.minutes,0)/60).toFixed(1)+'h', col2x],
+      ['Holiday Pay',  `${c} ${hdPay.toFixed(2)}`,                      col2x],
+    ];
+    let gy = y + 16;
+    [0,1,2].forEach(i => {
+      // left
+      setTxt('#555577'); doc.setFontSize(7.5); doc.setFont('helvetica','normal');
+      doc.text(rows6[i][0], col1x, gy + i*8);
+      setTxt('#1a1a2e'); doc.setFont('helvetica','bold');
+      doc.text(String(rows6[i][1]), col1x + 28, gy + i*8);
+      // right
+      setTxt('#555577'); doc.setFont('helvetica','normal');
+      doc.text(rows6[i+3][0], col2x, gy + i*8);
+      setTxt('#1a1a2e'); doc.setFont('helvetica','bold');
+      doc.text(String(rows6[i+3][1]), col2x + 32, gy + i*8);
+    });
+
+    // total row
+    const ty = y + 41;
+    setFill('#f5a623'); doc.rect(14, ty - 1, W - 28, 0.4, 'F');
+    setTxt('#1a1a2e'); doc.setFontSize(10); doc.setFont('helvetica','bold');
+    doc.text('GROSS INCOME:', 16, ty + 6);
+    setTxt('#27ae60'); doc.setFontSize(13);
+    doc.text(`${c} ${total.toFixed(2)}`, W - 14, ty + 6, { align:'right' });
+    y += 56;
+
+    // ── ENTRIES TABLE ─────────────────────────────────────────────────────
+    const cols   = ['#', 'Date', 'Day', 'Type', 'HD Dur', 'Start', 'End', 'Hours', `Pay (${c})`];
+    const colW   = [8, 26, 22, 30, 18, 18, 18, 16, 28];
+    const rowH   = 8;
+    const tblX   = 10;
+    const tblW   = colW.reduce((a,b)=>a+b,0);
+
+    // header
+    setFill('#f5a623');
+    doc.rect(tblX, y, tblW, rowH, 'F');
+    setTxt('#ffffff'); doc.setFontSize(7.5); doc.setFont('helvetica','bold');
+    let cx = tblX + 2;
+    cols.forEach((col, i) => {
+      doc.text(col, cx, y + 5.5);
+      cx += colW[i];
+    });
+    y += rowH;
+
+    // data rows
+    list.forEach((e, idx) => {
+      // new page if needed
+      if (y + rowH > H - 15) {
+        doc.addPage();
+        y = 15;
+        // re-draw mini header
+        setFill('#f5a623'); doc.rect(tblX, y, tblW, rowH, 'F');
+        setTxt('#ffffff'); doc.setFontSize(7.5); doc.setFont('helvetica','bold');
+        let hx = tblX + 2;
+        cols.forEach((col, i) => { doc.text(col, hx, y + 5.5); hx += colW[i]; });
+        y += rowH;
+      }
+
+      const d       = new Date(e.date + 'T00:00:00');
+      const dayName = DAYS[d.getDay()].slice(0,3);
+      const hours   = (e.minutes / 60).toFixed(1) + 'h';
+      const type    = e.isHoliday ? 'Holiday Duty' : 'Weekday OT';
+      const hdDur   = e.isHoliday ? (e.hdDuration || 6) + ' hrs' : '-';
+      const rowData = [String(idx+1), e.date, dayName, type, hdDur, e.start, e.end, hours, `${c} ${e.pay.toFixed(2)}`];
+
+      // alternating row bg
+      if (idx % 2 === 0) { setFill('#f8f9fa'); doc.rect(tblX, y, tblW, rowH, 'F'); }
+
+      // cell borders
+      setDraw('#dee2e6'); doc.setLineWidth(0.2);
+      let bx = tblX;
+      colW.forEach(w => { doc.rect(bx, y, w, rowH, 'S'); bx += w; });
+
+      // text
+      doc.setFontSize(7.5); doc.setFont('helvetica','normal');
+      cx = tblX + 2;
+      rowData.forEach((val, i) => {
+        if (i === 3) { // type color
+          setTxt(e.isHoliday ? '#1a7fb5' : '#c47800');
+        } else if (i === rowData.length - 1) {
+          setTxt('#27ae60'); doc.setFont('helvetica','bold');
+        } else {
+          setTxt('#1a1a2e'); doc.setFont('helvetica','normal');
+        }
+        doc.text(val, cx, y + 5.2);
+        cx += colW[i];
+      });
+      y += rowH;
+    });
+
+    // ── FOOTER ────────────────────────────────────────────────────────────
+    const pages = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= pages; p++) {
+      doc.setPage(p);
+      setFill('#f5a623'); doc.rect(0, H - 8, W, 8, 'F');
+      setTxt('#1a1a2e'); doc.setFontSize(7); doc.setFont('helvetica','normal');
+      doc.text(`OT Tracker  —  Official Duty Report  •  ${now.toDateString()}`, W/2, H - 3, { align:'center' });
+      doc.text(`Page ${p} / ${pages}`, W - 10, H - 3, { align:'right' });
+    }
+
+    doc.save(`OT_Report_${pk}.pdf`);
+  }
+
+  // Load jsPDF from CDN if not already present
+  if (window.jspdf && window.jspdf.jsPDF) {
+    doRender(window.jspdf.jsPDF);
+  } else {
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    script.onload = () => doRender(window.jspdf.jsPDF);
+    script.onerror = () => alert('Could not load PDF library. Check your internet connection.');
+    document.head.appendChild(script);
+  }
+}
+
+function backupData(){ const bk={version:2,app:'OT_Tracker',exportedAt:new Date().toISOString(),settings,entries}; const blob=new Blob([JSON.stringify(bk,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`OT_Backup_${toDateStr(new Date())}.json`; a.click(); }
+function importBackup(e){ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=ev=>{ try{ const data=JSON.parse(ev.target.result); if(!data.entries||!Array.isArray(data.entries)) throw new Error('invalid'); if(!data.settings) throw new Error('invalid'); if(!data.version||data.version<2){ if(data.settings.defaultTime){ data.settings.defaultOTTime=data.settings.defaultTime; data.settings.defaultHDTime='10:00'; delete data.settings.defaultTime; } data.entries.forEach(en=>{if(en.isHoliday&&en.hdDuration==null) en.hdDuration=6;}); data.version=2; } if(!confirm(`Import ${data.entries.length} entries? Replaces current data.`)) return; settings={...settings,...data.settings}; entries=data.entries; saveAll(); applySettingsToUI(); syncThemeFromSettings(); populateMonthSelects(); updateDateUI(); updatePeriodLabel(); alert('Import successful'); }catch(err){alert('Import failed: '+err.message);} e.target.value='';}; reader.readAsText(file);}
+function clearAllData(){ if(confirm('Delete ALL entries? Cannot undo.')){ entries=[]; saveAll(); populateMonthSelects(); renderEntries(); renderSummary(); alert('Cleared'); } }
+function switchTab(tabName, btn){ document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); document.getElementById('tab-'+tabName).classList.add('active'); if(btn) btn.classList.add('active'); if(tabName==='entries'){ populateMonthSelects(); renderEntries(); } else if(tabName==='summary'){ populateMonthSelects(); renderSummary(); } else if(tabName==='graph') renderGraph(); else if(tabName==='settings'){ populateMonthSelects(); applySettingsToUI(); } }
+
+// Event binding
+document.getElementById('prevDayBtn').onclick = ()=>changeDate(-1);
+document.getElementById('nextDayBtn').onclick = ()=>changeDate(1);
+document.getElementById('addOTBtn').onclick = ()=>addEntry(false);
+document.getElementById('addHolidayBtn').onclick = ()=>addEntry(true);
+document.querySelectorAll('.hd-btn').forEach(btn=> btn.onclick = ()=>{ setHDDurationFromUI(parseInt(btn.getAttribute('data-hd'))); });
+document.getElementById('startTime').addEventListener('input', autoSetEndTimeOT);
+document.getElementById('endTime').addEventListener('input', recalcDurationOT);
+document.getElementById('hdStartTime').addEventListener('input', updateHDEndTimeUI);
+document.getElementById('saveSettingsBtn').onclick = saveSettings;
+document.getElementById('themeToggle').onclick = toggleTheme;
+document.getElementById('exportExcelBtn').onclick = exportExcel;
+document.getElementById('exportCSVBtn').onclick = exportCSV;
+document.getElementById('exportPDFBtn').onclick = exportPDF;
+document.getElementById('backupBtn').onclick = backupData;
+document.getElementById('importTriggerBtn').onclick = ()=>document.getElementById('importFile').click();
+document.getElementById('importFile').addEventListener('change', importBackup);
+document.getElementById('clearAllBtn').onclick = clearAllData;
+document.querySelectorAll('.tab-btn').forEach(btn=>{ btn.addEventListener('click',()=> switchTab(btn.getAttribute('data-tab'), btn)); });
+document.getElementById('entriesMonthSelect').addEventListener('change', renderEntries);
+document.getElementById('summaryMonthSelect').addEventListener('change', renderSummary);
+
+// INIT
+loadAll();
+updateDateUI();
+autoSetEndTimeOT();
+refreshHDButtonsUI();
+updateHDEndTimeUI();
+if(document.querySelector('.tab-btn.active')?.getAttribute('data-tab')==='graph') renderGraph();
+</script>
+</body>
+</html>
